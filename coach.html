@@ -52,7 +52,7 @@
   .tile{background:#12121f;border:1px solid var(--line);border-radius:10px;padding:10px 6px;text-align:center;}
   .tile .l{font-size:11px;color:var(--sub);} .tile .v{font-size:18px;font-weight:900;margin-top:3px;}
   /* court */
-  .courtwrap{background:#12121f;border:1px solid var(--line);border-radius:12px;padding:10px;}
+  .courtwrap{padding:0;}
   .legend{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:10px;color:var(--sub);margin-top:6px;}
   .glegend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;margin:0 0 10px;}
   .glegend span{display:inline-flex;align-items:center;gap:6px;}
@@ -180,26 +180,35 @@ function trendSVG(points, goals){
   const xl=`<text x="${PL}" y="${H-6}" fill="#6a6a85" font-size="9">${fmt(points[0].date)}</text>`
     + (points.length>1?`<text x="${W-PR}" y="${H-6}" fill="#6a6a85" font-size="9" text-anchor="end">${fmt(points[points.length-1].date)}</text>`:"");
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${grid}${goalLine}`
-    + `<path d="${line}" fill="none" stroke="#64b5f6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${dots}${xl}</svg>`;
+    + `<path d="${line}" fill="none" stroke="#64b5f6" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>${dots}${xl}</svg>`;
 }
 
 // ---------- SVG: コート(ヒートマップ) ----------
-function courtSVG(agg, cat){
+function courtSVG(agg, cat, goals){
+  // アプリ本体の結果コートと同一の描画（viewBox 200x170）
   const spots=Object.keys(DEFAULT_SPOTS).filter(id=>DEFAULT_SPOTS[id].type===cat);
-  let circles="";
+  const tt=u=>u>=50?"#4CAF50":u>=33?"#F4A200":"#ef4444";
+  let dots="";
   for(const id of spots){ const s=DEFAULT_SPOTS[id]; const a=agg[id]||{made:0,att:0};
-    const p=pct(a.made,a.att); const c=colorFor(p,a.att);
-    circles+=`<circle cx="${s.x}" cy="${s.y}" r="13" fill="${c.fill}" stroke="${c.stroke}" stroke-width="2"/>`;
-    if(a.att>0) circles+=`<text x="${s.x}" y="${s.y+4}" fill="${c.txt}" font-size="11" font-weight="800" text-anchor="middle">${p}</text>`;
+    const u=a.att>0?Math.round(a.made/a.att*100):null;
+    const gg=(goals&&goals[id]!=null)?goals[id]:null;
+    const met=gg!=null&&u!=null&&u>=gg;
+    const fill=u===null?"#2D2D44":(met?"#4CAF50":tt(u));
+    const stroke=u!==null?(met?"#4CAF50":tt(u)):"#4a4a6a";
+    dots+=`<circle cx="${s.x}" cy="${s.y}" r="9" fill="${fill}" stroke="${stroke}" stroke-width="1.2" opacity="0.95"/>`;
+    if(u!==null) dots+=`<text x="${s.x}" y="${s.y+3.5}" text-anchor="middle" font-size="6.5" fill="#fff" font-weight="700">${u}%</text>`;
   }
-  const court=`
-    <rect x="2" y="2" width="196" height="166" rx="6" fill="none" stroke="#3a3a55" stroke-width="1.5"/>
-    <path d="M 10 152 C 10 60 55 24 100 24 C 145 24 190 60 190 152" fill="none" stroke="#4a4a66" stroke-width="1.5" stroke-dasharray="4 4"/>
-    <rect x="74" y="100" width="52" height="55" fill="none" stroke="#4a4a66" stroke-width="1.5"/>
-    <circle cx="100" cy="100" r="16" fill="none" stroke="#4a4a66" stroke-width="1.5" stroke-dasharray="4 4"/>
-    <line x1="88" y1="158" x2="112" y2="158" stroke="#F4A200" stroke-width="2"/>
-    <ellipse cx="100" cy="154" rx="7" ry="2.6" fill="none" stroke="#F4A200" stroke-width="2"/>`;
-  return `<svg viewBox="0 0 200 172" style="width:100%;max-width:300px;height:auto;display:block;margin:0 auto">${court}${circles}</svg>`;
+  const ticks=[112,124,136,148].map(o=>`<line x1="61" y1="${o}" x2="69" y2="${o}" stroke="#5a4a2a" stroke-width="0.8"/><line x1="131" y1="${o}" x2="139" y2="${o}" stroke="#5a4a2a" stroke-width="0.8"/>`).join("");
+  const court=`<rect x="0" y="0" width="200" height="170" fill="#1e1b14" rx="4"/>`
+    +`<rect x="2" y="2" width="196" height="166" fill="none" stroke="#5a4a2a" stroke-width="1.2" rx="3"/>`
+    +`<rect x="69" y="100" width="62" height="68" fill="#261f0f" stroke="#5a4a2a" stroke-width="1"/>`
+    +`<path d="M 69 100 A 31 31 0 0 1 131 100" fill="none" stroke="#5a4a2a" stroke-width="1" stroke-dasharray="3 2"/>`
+    +`<line x1="69" y1="100" x2="131" y2="100" stroke="#5a4a2a" stroke-width="1"/>`
+    +`<line x1="82" y1="165" x2="118" y2="165" stroke="#F4A200" stroke-width="2.5"/>`
+    +`<ellipse cx="100" cy="158" rx="8" ry="3" fill="none" stroke="#F4A200" stroke-width="1.8"/>`
+    +`<path d="M 14 170 L 14 112 A 86 86 0 0 1 186 112 L 186 170" fill="none" stroke="#5a4a2a" stroke-width="1" stroke-dasharray="3 2"/>`
+    +ticks;
+  return `<svg viewBox="0 0 200 170" style="width:100%;max-width:320px;height:auto;display:block;margin:0 auto">${court}${dots}</svg>`;
 }
 
 // ---------- screens ----------
@@ -293,6 +302,7 @@ function renderTeam(code, tdata, players){
 }
 
 let detailCat="3P";
+let detailPeriod=0; // 0=全期間, 30=1ヶ月, 182=半年, 365=1年
 function playerDetail(code, tdata, players, p){
   const cal=p.cal||{};
   // スポット別集計
@@ -302,12 +312,6 @@ function playerDetail(code, tdata, players, p){
   const spots=Object.keys(agg).map(id=>({id,label:labelOf(p,id),type:typeOf(id),...agg[id],pc:pct(agg[id].made,agg[id].att),
     goal:(p.goals&&p.goals[id])||null})).filter(s=>s.att>0).sort((a,b)=>a.pc-b.pc);
   const tot=playerTotals(p,null); const overallPc=pct(tot.made,tot.att);
-  // 推移（日別TOTAL%）
-  const points=Object.keys(cal).sort().map(date=>{ let m=0,a=0; for(const z in cal[date]){const ma=zoneMA(cal[date][z]);m+=ma.made;a+=ma.att;}
-    return a>0?{date,pc:pct(m,a)}:null; }).filter(Boolean);
-  const dayPcs=points.map(x=>x.pc);
-  const avg=dayPcs.length?Math.round(dayPcs.reduce((s,v)=>s+v,0)/dayPcs.length):0;
-  const hi=dayPcs.length?Math.max.apply(null,dayPcs):0, lo=dayPcs.length?Math.min.apply(null,dayPcs):0;
   // 目標：個人目標（選手が設定）とチーム目標（コーチが設定）を両方表示
   const indivGoal=(typeof p.overallGoal==="number")?p.overallGoal:null;
   const teamGoal=(typeof tdata.goal==="number")?tdata.goal:null;
@@ -320,6 +324,19 @@ function playerDetail(code, tdata, players, p){
     if(teamGoal!=null) goalLines.push({value:teamGoal,label:"チーム",color:"#F4A200"});
   }
   const weak=spots.slice(0,2);
+  // 推移カードの中身（期間フィルタつき）
+  function tbox(period){
+    const from=period?sinceStr(period):null;
+    const pts=Object.keys(cal).filter(d=>!from||d>=from).sort().map(date=>{ let m=0,a=0; for(const z in cal[date]){const ma=zoneMA(cal[date][z]);m+=ma.made;a+=ma.att;}
+      return a>0?{date,pc:pct(m,a)}:null; }).filter(Boolean);
+    const dp=pts.map(x=>x.pc);
+    const av=dp.length?Math.round(dp.reduce((s,v)=>s+v,0)/dp.length):0;
+    const h=dp.length?Math.max.apply(null,dp):0, lw=dp.length?Math.min.apply(null,dp):0;
+    return `<div class="filters" id="tpf">${[["1ヶ月",30],["半年",182],["1年",365],["全期間",0]].map(([l,v])=>`<button data-tp="${v}" class="${detailPeriod===v?'on':''}">${l}</button>`).join("")}</div>`
+      + (goalLines.length?`<div class="glegend">${goalLines.map(g=>`<span><i style="border-top:2px dashed ${g.color}"></i><span style="color:${g.color}">${g.label}目標 ${g.value}%</span></span>`).join("")}</div>`:``)
+      + trendSVG(pts, goalLines)
+      + `<div class="tiles"><div class="tile"><div class="l">平均</div><div class="v">${av}%</div></div><div class="tile"><div class="l">最高</div><div class="v">${h}%</div></div><div class="tile"><div class="l">最低</div><div class="v">${lw}%</div></div><div class="tile"><div class="l">練習日数</div><div class="v">${pts.length}</div></div></div>`;
+  }
   root.innerHTML=`
     <button class="back" id="bk">← ${esc(tdata.name||code)}</button>
     <div class="card">
@@ -340,14 +357,7 @@ function playerDetail(code, tdata, players, p){
 
     <div class="card">
       <h2>📈 成功率の推移</h2>
-      ${goalLines.length?`<div class="glegend">${goalLines.map(g=>`<span><i style="border-top:2px dashed ${g.color}"></i><span style="color:${g.color}">${g.label}目標 ${g.value}%</span></span>`).join("")}</div>`:``}
-      ${trendSVG(points, goalLines)}
-      <div class="tiles">
-        <div class="tile"><div class="l">平均</div><div class="v">${avg}%</div></div>
-        <div class="tile"><div class="l">最高</div><div class="v">${hi}%</div></div>
-        <div class="tile"><div class="l">最低</div><div class="v">${lo}%</div></div>
-        <div class="tile"><div class="l">練習日数</div><div class="v">${points.length}</div></div>
-      </div>
+      <div id="trendbox">${tbox(detailPeriod)}</div>
     </div>
 
     <div class="card">
@@ -355,8 +365,8 @@ function playerDetail(code, tdata, players, p){
       <div class="filters" id="catf">
         ${CATS.map(c=>`<button data-c="${c}" class="${detailCat===c?'on':''}">${c}</button>`).join("")}
       </div>
-      <div class="courtwrap" id="court">${courtSVG(agg,detailCat)}</div>
-      <div class="legend"><span><i style="background:#4CAF50"></i>50%+</span><span><i style="background:#F4A200"></i>33–49%</span><span><i style="background:#e5736b"></i>32%未満</span></div>
+      <div class="courtwrap" id="court">${courtSVG(agg,detailCat,p.goals)}</div>
+      <div class="legend"><span><i style="background:#4CAF50"></i>50%+</span><span><i style="background:#F4A200"></i>33–49%</span><span><i style="background:#ef4444"></i>32%未満</span></div>
     </div>
 
     <div class="card">
@@ -368,9 +378,12 @@ function playerDetail(code, tdata, players, p){
         : `<div class="empty">記録がまだありません。</div>`}
     </div>`;
   root.querySelector("#bk").onclick=()=>renderTeam(code,tdata,players);
+  function bindTP(){ root.querySelectorAll("#tpf [data-tp]").forEach(b=>b.onclick=()=>{ detailPeriod=+b.getAttribute("data-tp");
+    document.getElementById("trendbox").innerHTML=tbox(detailPeriod); bindTP(); }); }
+  bindTP();
   root.querySelectorAll("#catf [data-c]").forEach(b=>b.onclick=()=>{ detailCat=b.getAttribute("data-c");
     root.querySelectorAll("#catf [data-c]").forEach(x=>x.classList.toggle("on",x===b));
-    document.getElementById("court").innerHTML=courtSVG(agg,detailCat); });
+    document.getElementById("court").innerHTML=courtSVG(agg,detailCat,p.goals); });
 }
 
 // ---------- boot ----------
