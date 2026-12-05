@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<style>
+  /* iPhone(ノッチ/Dynamic Island)で上部ヘッダーが隠れないよう、セーフエリアぶんの余白を確保 */
+  #root > div[style*="100vh"]{ padding-top: env(safe-area-inset-top) !important; }
+</style>
 <title>HoopLog</title>
 <meta name="description" content="バスケのシュート確率を記録・分析するアプリ" />
 <link rel="manifest" href="manifest.json" />
