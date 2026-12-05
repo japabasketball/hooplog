@@ -175,7 +175,12 @@ function renderModal() {
       const nick = card.querySelector("#hlteam-nick").value;
       setStatus("参加中…");
       const r = await joinTeam(code, nick);
-      if (r.ok) { setStatus(""); renderModal(); } else setStatus(r.reason);
+      if (r.ok) {
+        // 設定カードを「参加中」表示に更新（Observerが入れ直す）
+        const ec = document.getElementById("hlteam-entry"); if (ec) ec.remove();
+        setStatus("参加しました ✓ 自動で同期します");
+        setTimeout(() => { const ov = document.getElementById("hlteam-ov"); if (ov) ov.classList.remove("on"); }, 900);
+      } else setStatus(r.reason);
     };
   }
   card.querySelector("#hlteam-close").onclick = () => document.getElementById("hlteam-ov").classList.remove("on");
