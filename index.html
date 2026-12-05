@@ -122,36 +122,55 @@ react/cjs/react-jsx-runtime.production.min.js:
 */</script>
 <!-- ===== データのバックアップ（追加機能 / アプリ本体には非干渉） ===== -->
 <style>
-  #hlbk-btn{position:fixed;right:14px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:99998;width:52px;height:52px;border-radius:50%;background:rgba(32,32,58,.92);border:1px solid #3a3a55;color:#fff;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;-webkit-tap-highlight-color:transparent;}
   #hlbk-ov{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;padding:18px;}
   #hlbk-ov.on{display:flex;}
-  #hlbk-card{background:#20203a;border:1px solid #3a3a55;border-radius:18px;width:100%;max-width:440px;max-height:86vh;overflow:auto;padding:22px 20px;color:#E8E8E8;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;box-sizing:border-box;}
-  #hlbk-card h2{margin:0 0 4px;font-size:20px;}
-  #hlbk-card .sub{color:#9a9ab5;font-size:12.5px;margin:0 0 6px;line-height:1.6;}
-  #hlbk-card h3{font-size:14px;color:#F4A200;margin:18px 0 8px;}
+  #hlbk-card{background:#20203a;border:1px solid #3a3a55;border-radius:18px;width:100%;max-width:440px;max-height:88vh;overflow:auto;padding:22px 20px;color:#E8E8E8;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;box-sizing:border-box;}
+  #hlbk-card h2{margin:0 0 6px;font-size:20px;}
+  #hlbk-card .sub{color:#c9c9d6;font-size:13px;margin:0 0 4px;line-height:1.7;}
+  #hlbk-card .sub b{color:#F4A200;}
+  #hlbk-card h3{font-size:15px;color:#F4A200;margin:20px 0 4px;}
+  #hlbk-card .note{color:#9a9ab5;font-size:12px;margin:2px 0 8px;line-height:1.6;}
   #hlbk-card .row{display:flex;gap:10px;}
-  .hlbk-b{flex:1;padding:13px;border-radius:11px;border:none;font-size:15px;font-weight:800;cursor:pointer;background:#F4A200;color:#15152a;}
+  .hlbk-b{flex:1;padding:14px;border-radius:11px;border:none;font-size:15px;font-weight:800;cursor:pointer;background:#F4A200;color:#15152a;}
   .hlbk-b.sec{background:#2a2a44;color:#E8E8E8;border:1px solid #3a3a55;}
-  #hlbk-card textarea{width:100%;height:80px;margin-top:10px;background:#15152a;border:1px solid #3a3a55;border-radius:10px;color:#E8E8E8;padding:10px;font-size:13px;box-sizing:border-box;}
+  .hlbk-b.full{width:100%;flex:none;}
+  #hlbk-card ol{margin:6px 0 10px;padding-left:20px;}
+  #hlbk-card ol li{font-size:13px;line-height:1.75;color:#E8E8E8;margin:3px 0;}
+  #hlbk-steps{background:#15152a;border:1px solid #2a2a44;border-radius:12px;padding:12px 14px;margin:4px 0 12px;}
+  #hlbk-steps .t{font-size:13px;font-weight:800;color:#64b5f6;margin-bottom:2px;}
+  #hlbk-card textarea{width:100%;height:76px;margin-top:4px;background:#15152a;border:1px solid #3a3a55;border-radius:10px;color:#E8E8E8;padding:10px;font-size:13px;box-sizing:border-box;}
   #hlbk-card .close{margin-top:16px;width:100%;padding:12px;background:transparent;border:none;color:#9a9ab5;font-size:14px;cursor:pointer;}
   #hlbk-msg{font-size:13px;margin-top:10px;min-height:18px;}
   #hlbk-file{display:none;}
+  #hlbk-entry .eb{width:100%;padding:13px;border-radius:11px;border:none;background:#F4A200;color:#15152a;font-size:15px;font-weight:800;cursor:pointer;}
 </style>
-<button id="hlbk-btn" title="データのバックアップ">💾</button>
 <div id="hlbk-ov">
   <div id="hlbk-card">
-    <h2>データのバックアップ</h2>
-    <p class="sub">記録データを保存・復元できます。機種変やブラウザのデータ消去に備えて、ときどき保存しておくと安心です。</p>
-    <h3>保存（書き出し）</h3>
+    <h2>💾 データのバックアップ</h2>
+    <p class="sub">記録は<b>この端末・このブラウザの中だけ</b>に保存されています。アプリやブラウザのデータを消したり、機種変すると消えることがあります。ときどき保存しておくと安心です。</p>
+
+    <h3>① 今のデータを保存する</h3>
+    <p class="note">「ファイルで保存」がおすすめ（写真と同じように端末に残ります）。</p>
     <div class="row">
-      <button class="hlbk-b" id="hlbk-dl">📥 ファイルで保存</button>
+      <button class="hlbk-b" id="hlbk-dl">📄 ファイルで保存</button>
       <button class="hlbk-b sec" id="hlbk-copy">📋 コピー</button>
     </div>
-    <h3>復元（読み込み）</h3>
-    <button class="hlbk-b sec" id="hlbk-pick" style="width:100%">📂 ファイルから読み込む</button>
+
+    <h3>② 復元する・別の端末に移す</h3>
+    <div id="hlbk-steps">
+      <div class="t">📱 機種変するとき</div>
+      <ol>
+        <li>古い端末で、上の「📄 ファイルで保存」を押す</li>
+        <li>保存したファイルを新しい端末に送る（LINEやメールで自分宛てに送るのが簡単）</li>
+        <li>新しい端末でHoopLogを開き、設定 → このバックアップ画面を開く</li>
+        <li>下の「📂 ファイルから読み込む」でそのファイルを選ぶ → 復元完了</li>
+      </ol>
+    </div>
+    <button class="hlbk-b sec full" id="hlbk-pick">📂 ファイルから読み込む</button>
     <input type="file" id="hlbk-file" accept=".json,application/json">
-    <textarea id="hlbk-ta" placeholder="コピーしたデータをここに貼り付けて「復元する」"></textarea>
-    <button class="hlbk-b" id="hlbk-imp" style="width:100%;margin-top:10px">♻️ 復元する</button>
+    <p class="note">「コピー」で保存した場合は、下に貼り付けて「復元する」</p>
+    <textarea id="hlbk-ta" placeholder="コピーしたデータをここに貼り付け"></textarea>
+    <button class="hlbk-b full" id="hlbk-imp" style="margin-top:10px">♻️ 復元する</button>
     <div id="hlbk-msg"></div>
     <button class="close" id="hlbk-close">閉じる</button>
   </div>
@@ -162,8 +181,10 @@ react/cjs/react-jsx-runtime.production.min.js:
   var $=function(id){return document.getElementById(id);};
   function collect(){var o={_app:'HoopLog',_v:1,_date:new Date().toISOString()};KEYS.forEach(function(k){var v=localStorage.getItem(k);if(v!==null){o[k]=v;}});return o;}
   function text(){return JSON.stringify(collect());}
-  function msg(t,ok){var m=$('hlbk-msg');m.style.color=(ok===false)?'#e57373':'#4CAF50';m.textContent=t;}
+  function msg(t,ok){var m=$('hlbk-msg');if(!m)return;m.style.color=(ok===false)?'#e57373':'#4CAF50';m.textContent=t;}
   function apply(obj){var n=0;KEYS.forEach(function(k){if(typeof obj[k]==='string'){localStorage.setItem(k,obj[k]);n++;}});return n;}
+  function openModal(){var o=$('hlbk-ov');if(o){o.classList.add('on');msg('');}}
+  function closeModal(){var o=$('hlbk-ov');if(o)o.classList.remove('on');}
   function doImport(raw){
     var obj;try{obj=JSON.parse(raw);}catch(e){msg('データの形式が正しくありません',false);return;}
     if(!obj||typeof obj!=='object'||obj['hooplog-cal']===undefined){msg('記録データが見つかりません',false);return;}
@@ -172,9 +193,9 @@ react/cjs/react-jsx-runtime.production.min.js:
     msg('復元しました！画面を更新します…');
     setTimeout(function(){location.reload();},800);
   }
-  $('hlbk-btn').addEventListener('click',function(){$('hlbk-ov').classList.add('on');msg('');});
-  $('hlbk-close').addEventListener('click',function(){$('hlbk-ov').classList.remove('on');});
-  $('hlbk-ov').addEventListener('click',function(e){if(e.target===$('hlbk-ov')){$('hlbk-ov').classList.remove('on');}});
+  // ---- モーダルのイベント ----
+  $('hlbk-close').addEventListener('click',closeModal);
+  $('hlbk-ov').addEventListener('click',function(e){if(e.target===$('hlbk-ov'))closeModal();});
   $('hlbk-dl').addEventListener('click',function(){
     var blob=new Blob([text()],{type:'application/json'});
     var d=new Date();var name='hooplog-backup-'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'.json';
@@ -189,6 +210,39 @@ react/cjs/react-jsx-runtime.production.min.js:
   $('hlbk-pick').addEventListener('click',function(){$('hlbk-file').click();});
   $('hlbk-file').addEventListener('change',function(e){var f=e.target.files[0];if(!f){return;}var r=new FileReader();r.onload=function(){doImport(r.result);};r.readAsText(f);});
   $('hlbk-imp').addEventListener('click',function(){doImport($('hlbk-ta').value);});
+
+  // ---- 設定画面に「バックアップ」カードを差し込む ----
+  // アプリ本体(React)には非干渉：ノードを "足すだけ"（Reactのノードは消さない/動かさない）。
+  function injectEntry(){
+    if($('hlbk-entry'))return;                 // 既にあれば何もしない
+    var anchorCard=null,divs=document.getElementsByTagName('div');
+    for(var i=0;i<divs.length;i++){
+      var d=divs[i],direct='';
+      for(var j=0;j<d.childNodes.length;j++){if(d.childNodes[j].nodeType===3)direct+=d.childNodes[j].textContent;}
+      if(direct.indexOf('スポット管理')>=0){   // 設定画面だけにある見出し
+        var el=d;
+        for(var k=0;k<6;k++){var st=(el.getAttribute&&el.getAttribute('style'))||'';if(st.indexOf('border-radius')>=0){anchorCard=el;break;}el=el.parentElement;if(!el)break;}
+        if(anchorCard)break;
+      }
+    }
+    if(!anchorCard)return;                      // 設定画面じゃない
+    var cont=anchorCard.parentNode;if(!cont)return;
+    var faq=null,ch=cont.children;
+    for(var n2=0;n2<ch.length;n2++){if((ch[n2].innerText||'').indexOf('よくある質問')>=0){faq=ch[n2];break;}}
+    var card=document.createElement('div');
+    card.id='hlbk-entry';
+    card.setAttribute('style','background:rgb(45,45,68);border-radius:12px;padding:16px;margin-bottom:16px;');
+    card.innerHTML='<div style="font-size:16px;font-weight:800;margin-bottom:8px;">💾 データのバックアップ</div>'
+      +'<p style="color:#9a9ab5;font-size:12.5px;line-height:1.6;margin:0 0 12px;">記録はこの端末の中だけに保存されています。機種変やデータ消去で消えないよう、ときどき保存しておきましょう。</p>'
+      +'<button class="eb" id="hlbk-open">バックアップを開く</button>';
+    if(faq)cont.insertBefore(card,faq);else cont.appendChild(card);
+    var ob=$('hlbk-open');if(ob)ob.addEventListener('click',openModal);
+  }
+  // Reactの再描画で消えても入れ直す。負荷軽減のためスロットリング。
+  var pending=false;
+  function schedule(){if(pending)return;pending=true;setTimeout(function(){pending=false;injectEntry();},400);}
+  try{new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});}catch(e){}
+  injectEntry();
 })();
 </script>
 <!-- ===== /データのバックアップ ===== -->
