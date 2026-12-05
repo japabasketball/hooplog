@@ -33,6 +33,8 @@
   @keyframes splashpop { 0% { transform: scale(0.82); opacity: 0; } 60% { transform: scale(1.04); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
   #splash .pop { animation: splashpop 0.5s ease-out both; }
 </style>
+<!-- アクセス解析（Cloudflare Web Analytics）YOUR_TOKEN をトークンに置き換え -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "YOUR_TOKEN"}'></script>
 </head>
 <body>
 <div id="splash">
@@ -118,5 +120,77 @@ react/cjs/react-jsx-runtime.production.min.js:
    * LICENSE file in the root directory of this source tree.
    *)
 */</script>
+<!-- ===== データのバックアップ（追加機能 / アプリ本体には非干渉） ===== -->
+<style>
+  #hlbk-btn{position:fixed;right:14px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:99998;width:52px;height:52px;border-radius:50%;background:rgba(32,32,58,.92);border:1px solid #3a3a55;color:#fff;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  #hlbk-ov{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;padding:18px;}
+  #hlbk-ov.on{display:flex;}
+  #hlbk-card{background:#20203a;border:1px solid #3a3a55;border-radius:18px;width:100%;max-width:440px;max-height:86vh;overflow:auto;padding:22px 20px;color:#E8E8E8;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;box-sizing:border-box;}
+  #hlbk-card h2{margin:0 0 4px;font-size:20px;}
+  #hlbk-card .sub{color:#9a9ab5;font-size:12.5px;margin:0 0 6px;line-height:1.6;}
+  #hlbk-card h3{font-size:14px;color:#F4A200;margin:18px 0 8px;}
+  #hlbk-card .row{display:flex;gap:10px;}
+  .hlbk-b{flex:1;padding:13px;border-radius:11px;border:none;font-size:15px;font-weight:800;cursor:pointer;background:#F4A200;color:#15152a;}
+  .hlbk-b.sec{background:#2a2a44;color:#E8E8E8;border:1px solid #3a3a55;}
+  #hlbk-card textarea{width:100%;height:80px;margin-top:10px;background:#15152a;border:1px solid #3a3a55;border-radius:10px;color:#E8E8E8;padding:10px;font-size:13px;box-sizing:border-box;}
+  #hlbk-card .close{margin-top:16px;width:100%;padding:12px;background:transparent;border:none;color:#9a9ab5;font-size:14px;cursor:pointer;}
+  #hlbk-msg{font-size:13px;margin-top:10px;min-height:18px;}
+  #hlbk-file{display:none;}
+</style>
+<button id="hlbk-btn" title="データのバックアップ">💾</button>
+<div id="hlbk-ov">
+  <div id="hlbk-card">
+    <h2>データのバックアップ</h2>
+    <p class="sub">記録データを保存・復元できます。機種変やブラウザのデータ消去に備えて、ときどき保存しておくと安心です。</p>
+    <h3>保存（書き出し）</h3>
+    <div class="row">
+      <button class="hlbk-b" id="hlbk-dl">📥 ファイルで保存</button>
+      <button class="hlbk-b sec" id="hlbk-copy">📋 コピー</button>
+    </div>
+    <h3>復元（読み込み）</h3>
+    <button class="hlbk-b sec" id="hlbk-pick" style="width:100%">📂 ファイルから読み込む</button>
+    <input type="file" id="hlbk-file" accept=".json,application/json">
+    <textarea id="hlbk-ta" placeholder="コピーしたデータをここに貼り付けて「復元する」"></textarea>
+    <button class="hlbk-b" id="hlbk-imp" style="width:100%;margin-top:10px">♻️ 復元する</button>
+    <div id="hlbk-msg"></div>
+    <button class="close" id="hlbk-close">閉じる</button>
+  </div>
+</div>
+<script>
+(function(){
+  var KEYS=['hooplog-cal','hooplog-custom-zones','hooplog-goals','hooplog-overall-goal','hooplog-tutorial-done'];
+  var $=function(id){return document.getElementById(id);};
+  function collect(){var o={_app:'HoopLog',_v:1,_date:new Date().toISOString()};KEYS.forEach(function(k){var v=localStorage.getItem(k);if(v!==null){o[k]=v;}});return o;}
+  function text(){return JSON.stringify(collect());}
+  function msg(t,ok){var m=$('hlbk-msg');m.style.color=(ok===false)?'#e57373':'#4CAF50';m.textContent=t;}
+  function apply(obj){var n=0;KEYS.forEach(function(k){if(typeof obj[k]==='string'){localStorage.setItem(k,obj[k]);n++;}});return n;}
+  function doImport(raw){
+    var obj;try{obj=JSON.parse(raw);}catch(e){msg('データの形式が正しくありません',false);return;}
+    if(!obj||typeof obj!=='object'||obj['hooplog-cal']===undefined){msg('記録データが見つかりません',false);return;}
+    if(!confirm('今のデータを、このバックアップで上書きします。よろしいですか？')){return;}
+    try{apply(obj);}catch(e){msg('復元に失敗しました',false);return;}
+    msg('復元しました！画面を更新します…');
+    setTimeout(function(){location.reload();},800);
+  }
+  $('hlbk-btn').addEventListener('click',function(){$('hlbk-ov').classList.add('on');msg('');});
+  $('hlbk-close').addEventListener('click',function(){$('hlbk-ov').classList.remove('on');});
+  $('hlbk-ov').addEventListener('click',function(e){if(e.target===$('hlbk-ov')){$('hlbk-ov').classList.remove('on');}});
+  $('hlbk-dl').addEventListener('click',function(){
+    var blob=new Blob([text()],{type:'application/json'});
+    var d=new Date();var name='hooplog-backup-'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'.json';
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+    msg('保存しました：'+name);
+  });
+  $('hlbk-copy').addEventListener('click',function(){
+    var t=text();
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){msg('コピーしました！メモ等に貼って保管を');},function(){prompt('コピーして保管してください',t);});}
+    else{prompt('コピーして保管してください',t);}
+  });
+  $('hlbk-pick').addEventListener('click',function(){$('hlbk-file').click();});
+  $('hlbk-file').addEventListener('change',function(e){var f=e.target.files[0];if(!f){return;}var r=new FileReader();r.onload=function(){doImport(r.result);};r.readAsText(f);});
+  $('hlbk-imp').addEventListener('click',function(){doImport($('hlbk-ta').value);});
+})();
+</script>
+<!-- ===== /データのバックアップ ===== -->
 </body>
 </html>
