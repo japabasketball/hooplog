@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>HoopLog コーチ</title>
+<!-- ★使う前: 下の firebaseConfig を自分の値に差し替え／匿名認証ON／ルール公開 -->
+<style>
+  :root{ --bg:#15152a; --card:#20203a; --card2:#2a2a44; --line:#3a3a55;
+    --ink:#E8E8E8; --sub:#9a9ab5; --accent:#F4A200; --green:#4CAF50; --red:#e5736b; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;}
+  body{max-width:640px;margin:0 auto;padding:0 16px calc(40px + env(safe-area-inset-bottom));}
+  .top{padding:calc(20px + env(safe-area-inset-top)) 2px 14px;display:flex;align-items:center;gap:10px;}
+  .top .lg{font-size:22px;font-weight:900;} .top .lg .o{color:var(--accent);}
+  .top .mode{margin-left:auto;font-size:12px;color:var(--sub);}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;}
+  h2{font-size:17px;margin:0 0 10px;} p.sub{color:var(--sub);font-size:13px;line-height:1.6;margin:0 0 14px;}
+  label{display:block;font-size:12px;color:var(--sub);margin:12px 0 5px;}
+  input{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#12121f;color:#fff;font-size:16px;}
+  .btn{width:100%;margin-top:16px;padding:14px;border-radius:12px;border:none;background:var(--accent);
+    color:#15152a;font-size:16px;font-weight:800;cursor:pointer;}
+  .btn.ghost{background:none;border:1px solid var(--line);color:var(--sub);font-weight:600;margin-top:10px;}
+  .err{color:var(--red);font-size:13px;margin-top:10px;min-height:16px;}
+  .codebox{display:flex;align-items:center;gap:10px;background:#12121f;border:1px solid var(--line);
+    border-radius:10px;padding:12px 14px;margin:6px 0 2px;}
+  .codebox code{font-size:18px;font-weight:800;letter-spacing:1px;color:var(--accent);flex:1;}
+  .copy{background:var(--card2);border:1px solid var(--line);color:var(--ink);border-radius:8px;
+    padding:8px 12px;font-size:13px;cursor:pointer;}
+  .teamhead{display:flex;align-items:baseline;gap:10px;margin-bottom:6px;}
+  .teamhead .nm{font-size:20px;font-weight:900;} .teamhead .avg{margin-left:auto;font-size:14px;color:var(--sub);}
+  .teamhead .avg b{color:var(--accent);font-size:22px;}
+  .filters{display:flex;gap:8px;margin:12px 0;}
+  .filters button{flex:1;padding:9px;border-radius:9px;border:1px solid var(--line);background:none;
+    color:var(--sub);font-size:13px;cursor:pointer;}
+  .filters button.on{background:var(--accent);color:#15152a;border-color:var(--accent);font-weight:800;}
+  .prow{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--line);cursor:pointer;}
+  .prow:last-child{border-bottom:none;}
+  .prow .nk{font-size:16px;font-weight:700;flex:1;}
+  .prow .meta{font-size:12px;color:var(--sub);}
+  .prow .pc{font-size:20px;font-weight:900;min-width:66px;text-align:right;}
+  .prow .pc small{font-size:11px;color:var(--sub);font-weight:600;display:block;}
+  .empty{color:var(--sub);font-size:14px;text-align:center;padding:26px 0;}
+  .back{background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer;padding:4px 0;margin-bottom:8px;}
+  .goalbar{height:12px;border-radius:7px;background:#12121f;overflow:hidden;margin:8px 0 4px;}
+  .goalbar>div{height:100%;background:var(--accent);}
+  .spot{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);}
+  .spot:last-child{border-bottom:none;}
+  .spot .sl{flex:1;font-size:15px;} .spot .sg{font-size:11px;color:var(--sub);}
+  .spot .sp{font-size:17px;font-weight:800;min-width:54px;text-align:right;}
+  .tag{font-size:10px;font-weight:800;padding:2px 7px;border-radius:100px;}
+  .tag.weak{background:rgba(229,115,107,.18);color:var(--red);}
+  .tag.good{background:rgba(76,175,80,.18);color:var(--green);}
+  .weaknote{background:rgba(244,162,0,.1);border:1px solid rgba(244,162,0,.35);border-radius:12px;
+    padding:12px 14px;font-size:13.5px;line-height:1.6;margin:10px 0 2px;}
+  .weaknote b{color:var(--accent);}
+</style>
+</head>
+<body>
+<div class="top"><span class="lg"><span class="o">Hoop</span>Log</span><span class="mode">コーチ</span></div>
+<div id="app"><div class="card"><p class="sub">読み込み中…</p></div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ▼▼▼ hooplog-firebase.js と同じ値に差し替える ▼▼▼
+const firebaseConfig = {
+  apiKey: "AIzaSyCssCi0XQT9r9YtMjWAk7cLqAhkOLuioag",
+  authDomain: "hooplog-e36e0.firebaseapp.com",
+  projectId: "hooplog-e36e0",
+  storageBucket: "hooplog-e36e0.firebasestorage.app",
+  messagingSenderId: "866637533360",
+  appId: "1:866637533360:web:483eca428325f28bd3ab75"
+};
+// ▲▲▲
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const root = document.getElementById("app");
+let uid = null;
+
+const LS_COACH = "hooplog-coach-teams"; // このブラウザが作った/見てるチームコード一覧
+
+// ---------- helpers ----------
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = (m,a) => a>0 ? Math.round(m/a*100) : 0;
+function zoneMA(entry){
+  if(!entry) return {made:0,att:0};
+  if(Array.isArray(entry.sets)) return entry.sets.reduce((o,s)=>({made:o.made+(s.made||0),att:o.att+(s.att||0)}),{made:0,att:0});
+  return {made:entry.made||0, att:entry.att||0};
+}
+function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function sinceStr(days){ const d=new Date(); d.setDate(d.getDate()-days+1); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function relTime(ts){
+  if(!ts) return "—";
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  const diff = (Date.now()-d.getTime())/86400000;
+  if(diff<1) return "今日"; if(diff<2) return "昨日";
+  return Math.floor(diff)+"日前";
+}
+// 指定期間の player 合計 {made,att}
+function playerTotals(p, fromDate){
+  const cal = p.cal||{}; let made=0, att=0;
+  for(const date in cal){
+    if(fromDate && date < fromDate) continue;
+    const day = cal[date];
+    for(const zid in day){ const ma=zoneMA(day[zid]); made+=ma.made; att+=ma.att; }
+  }
+  return {made,att};
+}
+function getCoachTeams(){ try{return JSON.parse(localStorage.getItem(LS_COACH)||"[]");}catch{return[];} }
+function addCoachTeam(code){ const a=getCoachTeams(); if(!a.includes(code)){a.push(code);localStorage.setItem(LS_COACH,JSON.stringify(a));} }
+
+// ---------- auth ----------
+async function ensureAuth(){
+  if(uid) return uid;
+  await signInAnonymously(auth);
+  return new Promise(res=>onAuthStateChanged(auth,u=>{ if(u){uid=u.uid;res(uid);} }));
+}
+
+// ---------- team create / code ----------
+function genCode(name){
+  const slug=(name||"TEAM").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8)||"TEAM";
+  const ch="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let r="";
+  for(let i=0;i<5;i++) r+=ch[Math.floor(Math.random()*ch.length)];
+  return slug+"-"+r;
+}
+async function createTeam(name){
+  await ensureAuth();
+  let code;
+  for(let i=0;i<6;i++){ code=genCode(name); const s=await getDoc(doc(db,"teams",code)); if(!s.exists()) break; }
+  await setDoc(doc(db,"teams",code),{ name, coachUid:uid, createdAt:serverTimestamp() });
+  addCoachTeam(code);
+  return code;
+}
+
+// ---------- screens ----------
+async function home(){
+  const mine = getCoachTeams();
+  let listHtml = "";
+  if(mine.length){
+    listHtml = `<div class="card"><h2>マイチーム</h2>` +
+      mine.map(c=>`<div class="prow" data-open="${esc(c)}"><div class="nk">${esc(c)}</div><div class="meta">タップで開く →</div></div>`).join("") +
+      `</div>`;
+  }
+  root.innerHTML = `
+    ${listHtml}
+    <div class="card">
+      <h2>チームを作成</h2>
+      <p class="sub">チーム名を入れるとコードが発行されます。そのコードを選手に配ると、選手の記録がここに集まります。</p>
+      <label>チーム名</label>
+      <input id="tname" placeholder="例: 八千代高校バスケ部" maxlength="40">
+      <button class="btn" id="create">コードを発行</button>
+      <div class="err" id="cerr"></div>
+    </div>
+    <div class="card">
+      <h2>コードでチームを開く</h2>
+      <label>チームコード</label>
+      <input id="tcode" placeholder="例: YACHIYO-7X2K" autocapitalize="characters">
+      <button class="btn ghost" id="open">開く</button>
+      <div class="err" id="oerr"></div>
+    </div>`;
+  root.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>team(el.getAttribute("data-open")));
+  root.querySelector("#create").onclick=async()=>{
+    const n=root.querySelector("#tname").value.trim();
+    if(!n){root.querySelector("#cerr").textContent="チーム名を入れてください";return;}
+    root.querySelector("#create").textContent="発行中…";
+    try{ const code=await createTeam(n); team(code); }
+    catch(e){ root.querySelector("#cerr").textContent="発行に失敗（設定を確認）: "+(e.message||e); root.querySelector("#create").textContent="コードを発行"; }
+  };
+  root.querySelector("#open").onclick=()=>{
+    const c=root.querySelector("#tcode").value.trim().toUpperCase();
+    if(c.length<6){root.querySelector("#oerr").textContent="コードが短すぎます";return;}
+    team(c);
+  };
+}
+
+let curFilter = 0; // 0=全期間,1=今日,7=今週,30=今月
+async function team(code){
+  root.innerHTML=`<button class="back" id="bk">← 戻る</button><div class="card"><p class="sub">読み込み中…</p></div>`;
+  root.querySelector("#bk").onclick=home;
+  try{
+    await ensureAuth();
+    const tSnap=await getDoc(doc(db,"teams",code));
+    if(!tSnap.exists()){ root.innerHTML=`<button class="back" id="bk">← 戻る</button><div class="card"><p class="sub">チームが見つかりません。</p></div>`; root.querySelector("#bk").onclick=home; return; }
+    const team=tSnap.data(); addCoachTeam(code);
+    const pSnap=await getDocs(collection(db,"teams",code,"players"));
+    const players=[]; pSnap.forEach(d=>players.push({id:d.id, ...d.data()}));
+    renderTeam(code, team, players);
+  }catch(e){
+    root.innerHTML=`<button class="back" id="bk">← 戻る</button><div class="card"><p class="sub">読み込みエラー：${esc(e.message||e)}<br><br>※自分が作成したチームだけ閲覧できます（作成した端末/ブラウザで開いてください）。</p></div>`;
+    root.querySelector("#bk").onclick=home;
+  }
+}
+
+function renderTeam(code, team, players){
+  const from = curFilter? sinceStr(curFilter) : null;
+  const rows = players.map(p=>{
+    const tot=playerTotals(p, from);
+    return {p, pc:pct(tot.made,tot.att), made:tot.made, att:tot.att};
+  }).sort((a,b)=> b.att - a.att);
+  const tMade=rows.reduce((s,r)=>s+r.made,0), tAtt=rows.reduce((s,r)=>s+r.att,0);
+  const copyBtn = `<button class="copy" id="cp">コピー</button>`;
+  root.innerHTML = `
+    <button class="back" id="bk">← チーム一覧</button>
+    <div class="card">
+      <div class="teamhead"><span class="nm">${esc(team.name||code)}</span>
+        <span class="avg">チーム平均<br><b>${pct(tMade,tAtt)}%</b></span></div>
+      <div class="codebox"><code>${esc(code)}</code>${copyBtn}</div>
+      <div class="filters">
+        ${[["全期間",0],["今日",1],["今週",7],["今月",30]].map(([l,v])=>
+          `<button data-f="${v}" class="${curFilter==v?'on':''}">${l}</button>`).join("")}
+      </div>
+      ${rows.length? rows.map(r=>`
+        <div class="prow" data-pid="${esc(r.p.id)}">
+          <div class="nk">${esc(r.p.nickname||"選手")}<div class="meta">${r.made}/${r.att}本 ・ 最終 ${relTime(r.p.updatedAt)}</div></div>
+          <div class="pc">${r.pc}%<small>成功率</small></div>
+        </div>`).join("")
+        : `<div class="empty">まだ選手が参加していません。<br>コードを配って参加してもらおう。</div>`}
+    </div>`;
+  root.querySelector("#bk").onclick=home;
+  root.querySelector("#cp").onclick=()=>{ navigator.clipboard?.writeText(code); root.querySelector("#cp").textContent="✓"; };
+  root.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{ curFilter=+b.getAttribute("data-f"); renderTeam(code,team,players); });
+  root.querySelectorAll("[data-pid]").forEach(el=>el.onclick=()=>{
+    const p=players.find(x=>x.id===el.getAttribute("data-pid")); playerDetail(code,team,players,p);
+  });
+}
+
+function playerDetail(code, team, players, p){
+  // スポット別集計
+  const zones = Array.isArray(p.zones)? p.zones : [];
+  const labelOf = id => { const z=zones.find(z=>z.id===id); return z? (z.label||id) : id; };
+  const agg = {}; const cal=p.cal||{};
+  for(const date in cal){ const day=cal[date]; for(const zid in day){ const ma=zoneMA(day[zid]);
+    if(!agg[zid]) agg[zid]={made:0,att:0}; agg[zid].made+=ma.made; agg[zid].att+=ma.att; } }
+  const spots = Object.keys(agg).map(id=>({id,label:labelOf(id),...agg[id],pc:pct(agg[id].made,agg[id].att),
+    goal:(p.goals&&p.goals[id])||null})).filter(s=>s.att>0).sort((a,b)=>a.pc-b.pc);
+  const tot = playerTotals(p,null);
+  const overallPc = pct(tot.made,tot.att);
+  const og = (typeof p.overallGoal==="number")? p.overallGoal : null;
+  const weak = spots.slice(0,2);
+  root.innerHTML=`
+    <button class="back" id="bk">← ${esc(team.name||code)}</button>
+    <div class="card">
+      <div class="teamhead"><span class="nm">${esc(p.nickname||"選手")}</span>
+        <span class="avg">全体<br><b>${overallPc}%</b></span></div>
+      ${og!=null?`
+        <label>全体目標 ${og}% まで</label>
+        <div class="goalbar"><div style="width:${Math.min(100,Math.round(overallPc/og*100))}%"></div></div>
+        <p class="sub">現在 ${overallPc}% ／ 目標 ${og}%（${overallPc>=og?"達成 🎉":"あと "+(og-overallPc)+"%"}）</p>`:``}
+      ${weak.length?`<div class="weaknote"><b>重点スポット：</b>${weak.map(w=>esc(w.label)+`(${w.pc}%)`).join("、")}<br>ここを個別練習に。</div>`:``}
+    </div>
+    <div class="card">
+      <h2>スポット別（課題順）</h2>
+      ${spots.length? spots.map((s,i)=>`
+        <div class="spot">
+          <div class="sl">${esc(s.label)} <span class="sg">${s.made}/${s.att}本${s.goal?` ・ 目標${s.goal}%`:""}</span></div>
+          <span class="tag ${i<2?'weak':(s.pc>=60?'good':'')}">${i<2?'課題':(s.pc>=60?'得意':'')}</span>
+          <div class="sp">${s.pc}%</div>
+        </div>`).join("")
+        : `<div class="empty">記録がまだありません。</div>`}
+    </div>`;
+  root.querySelector("#bk").onclick=()=>renderTeam(code,team,players);
+}
+
+// ---------- boot ----------
+(async()=>{
+  try{ await ensureAuth(); home(); }
+  catch(e){ root.innerHTML=`<div class="card"><p class="sub">Firebaseに接続できませんでした。<br>firebaseConfig の設定と、匿名認証がONか確認してください。<br><br>${esc(e.message||e)}</p></div>`; }
+})();
+</script>
+</body>
+</html>
