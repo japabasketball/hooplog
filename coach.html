@@ -53,7 +53,10 @@
   .tile .l{font-size:11px;color:var(--sub);} .tile .v{font-size:18px;font-weight:900;margin-top:3px;}
   /* court */
   .courtwrap{background:#12121f;border:1px solid var(--line);border-radius:12px;padding:10px;}
-  .legend{display:flex;gap:14px;justify-content:center;font-size:11px;color:var(--sub);margin-top:6px;}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:10px;color:var(--sub);margin-top:6px;}
+  .glegend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;margin:0 0 10px;}
+  .glegend span{display:inline-flex;align-items:center;gap:6px;}
+  .glegend i{width:16px;height:0;display:inline-block;}
   .legend span{display:inline-flex;align-items:center;gap:4px;}
   .legend i{width:10px;height:10px;border-radius:3px;display:inline-block;}
   .spot{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);}
@@ -169,11 +172,10 @@ function trendSVG(points, goals){
   let grid=""; for(let g=lo; g<=hi; g+=Math.max(10,Math.round((hi-lo)/4/10)*10)){
     grid+=`<line x1="${PL}" y1="${y(g).toFixed(1)}" x2="${W-PR}" y2="${y(g).toFixed(1)}" stroke="#2a2a44" stroke-width="1" stroke-dasharray="3 4"/>`
         +`<text x="${PL-5}" y="${(y(g)+3).toFixed(1)}" fill="#6a6a85" font-size="9" text-anchor="end">${g}%</text>`; }
-  let goalLine=""; goals.forEach((g,gi)=>{ const gy=y(g.value).toFixed(1); const anchor=gi%2===0?'start':'end'; const tx=gi%2===0?PL+2:W-PR;
-    goalLine+=`<line x1="${PL}" y1="${gy}" x2="${W-PR}" y2="${gy}" stroke="${g.color}" stroke-width="1.5" stroke-dasharray="5 4"/>`
-      +`<text x="${tx}" y="${(+gy-4)}" fill="${g.color}" font-size="9" text-anchor="${anchor}">${g.label} ${g.value}%</text>`; });
+  let goalLine=""; goals.forEach((g)=>{ const gy=y(g.value).toFixed(1);
+    goalLine+=`<line x1="${PL}" y1="${gy}" x2="${W-PR}" y2="${gy}" stroke="${g.color}" stroke-width="1.5" stroke-dasharray="5 4"/>`; });
   const line=points.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.pc).toFixed(1)}`).join(" ");
-  const dots=points.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.pc).toFixed(1)}" r="3" fill="#64b5f6"/>`).join("");
+  const dots=points.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.pc).toFixed(1)}" r="2" fill="#64b5f6"/>`).join("");
   const fmt=d=>{const a=d.split("-");return (+a[1])+"/"+(+a[2]);};
   const xl=`<text x="${PL}" y="${H-6}" fill="#6a6a85" font-size="9">${fmt(points[0].date)}</text>`
     + (points.length>1?`<text x="${W-PR}" y="${H-6}" fill="#6a6a85" font-size="9" text-anchor="end">${fmt(points[points.length-1].date)}</text>`:"");
@@ -310,8 +312,13 @@ function playerDetail(code, tdata, players, p){
   const indivGoal=(typeof p.overallGoal==="number")?p.overallGoal:null;
   const teamGoal=(typeof tdata.goal==="number")?tdata.goal:null;
   const goalLines=[];
-  if(indivGoal!=null) goalLines.push({value:indivGoal,label:"個人",color:"#64b5f6"});
-  if(teamGoal!=null) goalLines.push({value:teamGoal,label:"チーム",color:"#F4A200"});
+  if(indivGoal!=null && teamGoal!=null && indivGoal===teamGoal){
+    // 個人とチームの目標が同じ値 → チーム目標だけ表示
+    goalLines.push({value:teamGoal,label:"チーム",color:"#F4A200"});
+  } else {
+    if(indivGoal!=null) goalLines.push({value:indivGoal,label:"個人",color:"#64b5f6"});
+    if(teamGoal!=null) goalLines.push({value:teamGoal,label:"チーム",color:"#F4A200"});
+  }
   const weak=spots.slice(0,2);
   root.innerHTML=`
     <button class="back" id="bk">← ${esc(tdata.name||code)}</button>
@@ -319,7 +326,7 @@ function playerDetail(code, tdata, players, p){
       <div class="teamhead"><span class="nm">${esc(p.nickname||"選手")}</span>
         <span class="avg">全体<br><b>${overallPc}%</b></span></div>
       ${(indivGoal!=null||teamGoal!=null)?`<div style="margin-top:8px">
-        ${indivGoal!=null?`
+        ${(indivGoal!=null && indivGoal!==teamGoal)?`
           <label style="color:#64b5f6;margin-top:0">🔵 個人目標 ${indivGoal}%<span style="color:#6a6a85">（選手が設定）</span></label>
           <div class="goalbar"><div style="width:${Math.min(100,Math.round(overallPc/indivGoal*100))}%;background:#64b5f6"></div></div>
           <p class="sub" style="margin:4px 0 12px">現在 ${overallPc}%（${overallPc>=indivGoal?"達成 🎉":"あと "+(indivGoal-overallPc)+"%"}）</p>`:``}
@@ -333,6 +340,7 @@ function playerDetail(code, tdata, players, p){
 
     <div class="card">
       <h2>📈 成功率の推移</h2>
+      ${goalLines.length?`<div class="glegend">${goalLines.map(g=>`<span><i style="border-top:2px dashed ${g.color}"></i><span style="color:${g.color}">${g.label}目標 ${g.value}%</span></span>`).join("")}</div>`:``}
       ${trendSVG(points, goalLines)}
       <div class="tiles">
         <div class="tile"><div class="l">平均</div><div class="v">${avg}%</div></div>
