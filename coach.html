@@ -96,10 +96,9 @@ const db = getFirestore(app);
 const root = document.getElementById("app");
 let uid = null;
 
-// この端末を「コーチモード」として記録（次回以降この画面で開く）
-try{ localStorage.setItem("hooplog-mode","coach"); }catch(e){}
 // 「選手モードへ」切替
 (function(){ var tp=document.getElementById("toplayer"); if(tp) tp.onclick=function(){ try{localStorage.setItem("hooplog-mode","player");}catch(e){} location.href="./"; }; })();
+function unlocked(){ try{ return localStorage.getItem("hooplog-coach-unlocked")==="1"; }catch(e){ return false; } }
 const LS_COACH = "hooplog-coach-teams";
 
 // アプリ本体と同じ標準スポット（ID→名前・カテゴリ・コート座標）
@@ -469,8 +468,37 @@ function playerDetail(code, tdata, players, p){
 }
 
 // ---------- boot ----------
+// コーチ用アクセスコードのゲート（指定した人だけが使える・限定公開）
+function showGate(){
+  root.innerHTML=`<div class="card">
+    <h2>🔒 コーチモード（限定公開）</h2>
+    <p class="sub">現在はテスト中のため、コーチ用アクセスコードを持っている人だけ利用できます。<br>コードは管理者（開発者）から配布されます。</p>
+    <label>アクセスコード</label>
+    <input id="acc" placeholder="アクセスコードを入力" autocomplete="off" autocapitalize="off">
+    <button class="btn" id="accgo">入る</button>
+    <div class="err" id="accerr"></div>
+    <button class="btn ghost" id="accback">← 選手モードに戻る</button>
+  </div>`;
+  root.querySelector("#accback").onclick=()=>{ try{localStorage.setItem("hooplog-mode","player");}catch(e){} location.href="./"; };
+  root.querySelector("#accgo").onclick=async()=>{
+    const code=(root.querySelector("#acc").value||"").trim();
+    const err=root.querySelector("#accerr"), btn=root.querySelector("#accgo");
+    if(!code){ err.textContent="コードを入力してください"; return; }
+    btn.textContent="確認中…"; btn.disabled=true;
+    try{
+      await ensureAuth();
+      const s=await getDoc(doc(db,"coachAccess",code));
+      if(s.exists()){ try{localStorage.setItem("hooplog-coach-unlocked","1"); localStorage.setItem("hooplog-mode","coach");}catch(e){} home(); }
+      else { err.textContent="コードが違います"; btn.textContent="入る"; btn.disabled=false; }
+    }catch(e){ err.textContent="確認に失敗: "+(e.message||e); btn.textContent="入る"; btn.disabled=false; }
+  };
+}
 (async()=>{
-  try{ await ensureAuth(); home(); }
+  try{
+    await ensureAuth();
+    if(unlocked()){ try{localStorage.setItem("hooplog-mode","coach");}catch(e){} home(); }
+    else showGate();
+  }
   catch(e){ root.innerHTML=`<div class="card"><p class="sub">Firebaseに接続できませんでした。<br>設定と匿名認証を確認してください。<br><br>${esc(e.message||e)}</p></div>`; }
 })();
 </script>
