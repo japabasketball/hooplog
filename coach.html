@@ -166,6 +166,14 @@ async function createTeam(name){
   await setDoc(doc(db,"teams",code),{ name, coachUid:uid, createdAt:serverTimestamp() });
   addCoachTeam(code); return code;
 }
+async function deleteTeam(code){
+  // サブコレクション(players)は自動で消えないので、先に全選手を削除してからチームを削除
+  const ps=await getDocs(collection(db,"teams",code,"players"));
+  const jobs=[]; ps.forEach(d=>jobs.push(deleteDoc(doc(db,"teams",code,"players",d.id))));
+  await Promise.all(jobs);
+  await deleteDoc(doc(db,"teams",code));
+  rmCoachTeam(code);
+}
 
 // ---------- SVG: 推移グラフ ----------
 function trendSVG(points, goals){
@@ -328,7 +336,8 @@ function renderTeam(code, tdata, players){
           <button class="del" data-del="${esc(r.p.id)}" data-nk="${esc(r.p.nickname||'選手')}">削除</button>
         </div>`).join("")
         : `<div class="empty">まだ選手が参加していません。<br>コードを配って参加してもらおう。</div>`}
-    </div>`;
+    </div>
+    <div style="text-align:center;margin:2px 0 10px"><button id="delteam" style="background:none;border:none;color:#6a6a85;font-size:12px;text-decoration:underline;cursor:pointer;padding:6px">このチームを削除</button></div>`;
   root.querySelector("#bk").onclick=home;
   root.querySelector("#cp").onclick=()=>{ navigator.clipboard?.writeText(code); root.querySelector("#cp").textContent="✓"; };
   root.querySelector("#goaledit").onclick=()=>openGoalModal(code,tdata);
@@ -340,6 +349,14 @@ function renderTeam(code, tdata, players){
     try{ await deleteDoc(doc(db,"teams",code,"players",id)); team(code); }
     catch(e){ alert("削除に失敗: "+(e.message||e)); }
   });
+  var dt=root.querySelector("#delteam");
+  if(dt) dt.onclick=async()=>{
+    if(!confirm(`チーム「${tdata.name||code}」を削除します。\n\n・所属している選手の記録（このチームに共有された分）も全て消えます\n・元に戻せません\n\n本当に削除しますか？`)) return;
+    if(!confirm("最終確認：本当にこのチームを完全に削除しますか？")) return;
+    dt.textContent="削除中…"; dt.disabled=true;
+    try{ await deleteTeam(code); alert("チームを削除しました"); home(); }
+    catch(e){ alert("削除に失敗: "+(e.message||e)); dt.textContent="このチームを削除"; dt.disabled=false; }
+  };
 }
 
 let detailCat="3P";
