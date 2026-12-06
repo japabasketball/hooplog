@@ -163,7 +163,7 @@ function renderModal() {
       <h2>👥 チームに参加</h2>
       <p class="sub">コーチからもらったチームコードを入れると、記録がコーチに共有されます。本名・学校名は送られません。</p>
       <label>チームコード</label>
-      <input id="hlteam-code" placeholder="例: YACHIYO-7X2K" autocapitalize="characters">
+      <input id="hlteam-code" placeholder="コーチから届いたコードを貼り付け">
       <label>ニックネーム</label>
       <input id="hlteam-nick" placeholder="例: しゅんや" maxlength="20">
       <div class="st" id="hlteam-st" style="color:#e57373"></div>

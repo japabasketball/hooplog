@@ -150,15 +150,19 @@ async function ensureAuth(){ if(uid) return uid; await signInAnonymously(auth);
   return new Promise(res=>onAuthStateChanged(auth,u=>{ if(u){uid=u.uid;res(uid);} })); }
 
 // ---------- team create ----------
-function genCode(name){
-  const slug=(name||"TEAM").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8)||"TEAM";
-  const ch="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let r="";
-  for(let i=0;i<6;i++) r+=ch[Math.floor(Math.random()*ch.length)];  // 32^6 ≈ 10億通り：衝突・推測されにくい
-  return slug+"-"+r;
+function genCode(){
+  // 英字+数字+記号・12桁。各種1つ以上を保証。衝突も推測もほぼ不可能。
+  // ※ "/" はFirestoreのパス区切りで使えないため除外（記号は - _ @ . を使用）
+  const U="ABCDEFGHJKLMNPQRSTUVWXYZ", D="23456789", S="-_@.";
+  const all=U+D+S, pick=s=>s[Math.floor(Math.random()*s.length)];
+  const arr=[pick(U),pick(D),pick(S)];
+  for(let i=arr.length;i<12;i++) arr.push(pick(all));
+  for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=arr[i]; arr[i]=arr[j]; arr[j]=t; }
+  return arr.join("");
 }
 async function createTeam(name){
   await ensureAuth(); let code;
-  for(let i=0;i<8;i++){ code=genCode(name); const s=await getDoc(doc(db,"teams",code)); if(!s.exists()) break; }
+  for(let i=0;i<8;i++){ code=genCode(); const s=await getDoc(doc(db,"teams",code)); if(!s.exists()) break; }
   await setDoc(doc(db,"teams",code),{ name, coachUid:uid, createdAt:serverTimestamp() });
   addCoachTeam(code); return code;
 }
@@ -225,10 +229,10 @@ async function home(){
   root.innerHTML=`${list}
     <div class="card"><h2>チームを作成</h2>
       <p class="sub">チーム名を入れるとコードが発行されます。そのコードを選手に配ると、選手の記録がここに集まります。</p>
-      <label>チーム名</label><input id="tname" placeholder="例: 八千代高校バスケ部" maxlength="40">
+      <label>チーム名</label><input id="tname" placeholder="例: プレイログ学校バスケ部" maxlength="40">
       <button class="btn" id="create">コードを発行</button><div class="err" id="cerr"></div></div>
     <div class="card"><h2>コードでチームを開く</h2>
-      <label>チームコード</label><input id="tcode" placeholder="例: YACHIYO-7X2K9M" autocapitalize="characters">
+      <label>チームコード</label><input id="tcode" placeholder="コーチから届いたコードを貼り付け">
       <button class="btn ghost" id="open">開く</button><div class="err" id="oerr"></div></div>`;
   root.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>team(el.getAttribute("data-open")));
   root.querySelector("#create").onclick=async()=>{
