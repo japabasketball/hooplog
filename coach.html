@@ -254,6 +254,38 @@ async function team(code){
   }
 }
 
+function goalSummary(t){
+  const cg=(t.catGoals&&typeof t.catGoals==="object")?t.catGoals:{};
+  const parts=[];
+  if(typeof t.goal==="number") parts.push("全体"+t.goal+"%");
+  [["3P","3P"],["ミドル","2P"],["ゴール下","ゴール下"],["FT","FT"]].forEach(([l,k])=>{ if(typeof cg[k]==="number") parts.push(l+cg[k]+"%"); });
+  return parts.length?parts.join(" ・ "):'<span style="color:#6a6a85">未設定</span>';
+}
+function openGoalModal(code, tdata){
+  let ov=document.getElementById("tg-ov");
+  if(!ov){ ov=document.createElement("div"); ov.id="tg-ov";
+    ov.setAttribute("style","position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:18px");
+    document.body.appendChild(ov); }
+  const cg=(tdata.catGoals&&typeof tdata.catGoals==="object")?tdata.catGoals:{};
+  const vv=x=>typeof x==="number"?x:"";
+  const FIELDS=[["全体","overall",null],["3P","c3p","3P"],["ミドル(2P)","c2p","2P"],["ゴール下","cpaint","ゴール下"],["FT","cft","FT"]];
+  ov.innerHTML=`<div style="width:100%;max-width:360px;background:#20203a;border:1px solid #3a3a55;border-radius:18px;padding:22px 20px;color:#E8E8E8;font-family:-apple-system,'Hiragino Sans',sans-serif">
+    <h2 style="margin:0 0 4px;font-size:19px">🎯 チーム目標を設定</h2>
+    <p style="color:#9a9ab5;font-size:12.5px;margin:0 0 14px;line-height:1.6">空欄にすると未設定になります（単位：%）。</p>
+    ${FIELDS.map(([l,key,ck])=>`<label style="display:flex;align-items:center;gap:10px;margin:8px 0"><span style="width:96px;font-size:14px">${l}</span>
+      <input id="tg-${key}" type="number" min="1" max="100" inputmode="numeric" value="${ck?vv(cg[ck]):vv(tdata.goal)}" placeholder="—" style="flex:1;padding:11px;border-radius:9px;border:1px solid #3a3a55;background:#12121f;color:#fff;font-size:16px;box-sizing:border-box"></label>`).join("")}
+    <button id="tg-save" style="width:100%;margin-top:16px;padding:14px;border-radius:12px;border:none;background:#F4A200;color:#15152a;font-size:16px;font-weight:800;cursor:pointer">保存</button>
+    <button id="tg-cancel" style="width:100%;margin-top:10px;padding:12px;background:none;border:none;color:#9a9ab5;font-size:14px;cursor:pointer">キャンセル</button>
+  </div>`;
+  const num=id=>{ const el=document.getElementById(id); if(!el)return null; const t=(el.value||"").trim(); if(!t)return null; const n=Math.max(1,Math.min(100,Math.round(+t))); return isNaN(n)?null:n; };
+  document.getElementById("tg-cancel").onclick=()=>ov.remove();
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  document.getElementById("tg-save").onclick=async()=>{
+    const payload={ goal:num("tg-overall"), catGoals:{ "3P":num("tg-c3p"), "2P":num("tg-c2p"), "ゴール下":num("tg-cpaint"), "FT":num("tg-cft") } };
+    try{ await setDoc(doc(db,"teams",code),payload,{merge:true}); ov.remove(); team(code); }
+    catch(e){ alert("保存に失敗: "+(e.message||e)); }
+  };
+}
 function renderTeam(code, tdata, players){
   const from=curFilter?sinceStr(curFilter):null;
   const rows=players.map(p=>{ const t=playerTotals(p,from); return {p,pc:pct(t.made,t.att),made:t.made,att:t.att}; })
@@ -267,8 +299,9 @@ function renderTeam(code, tdata, players){
       <div class="teamhead"><span class="nm">${esc(tdata.name||code)}</span>
         <span class="avg">チーム平均<br><b>${teamAvg}%</b>${goal!=null?` <span style="font-size:12px;color:${teamAvg>=goal?'#4CAF50':'#9a9ab5'}">/ 目標${goal}%</span>`:``}</span></div>
       <div class="codebox"><code>${esc(code)}</code><button class="copy" id="cp">コピー</button></div>
-      <div class="goalrow"><span class="g">🎯 チーム目標：</span>${goal!=null?`<b>${goal}%</b>`:`<span style="color:#6a6a85">未設定</span>`}
-        <button class="edit" id="goaledit">${goal!=null?'変更':'設定'}</button></div>
+      <div class="goalrow"><span class="g">🎯 チーム目標</span>
+        <span style="flex:1;font-size:12px;color:#c9c9d6;line-height:1.5">${goalSummary(tdata)}</span>
+        <button class="edit" id="goaledit">設定</button></div>
       <div class="filters">
         ${[["全期間",0],["今日",1],["今週",7],["今月",30]].map(([l,v])=>`<button data-f="${v}" class="${curFilter==v?'on':''}">${l}</button>`).join("")}
       </div>
@@ -283,14 +316,7 @@ function renderTeam(code, tdata, players){
     </div>`;
   root.querySelector("#bk").onclick=home;
   root.querySelector("#cp").onclick=()=>{ navigator.clipboard?.writeText(code); root.querySelector("#cp").textContent="✓"; };
-  root.querySelector("#goaledit").onclick=async()=>{
-    const cur=goal!=null?goal:70;
-    const v=prompt("チーム全体の目標成功率（%）を入れてください（例: 70）", cur);
-    if(v===null) return; const n=Math.max(1,Math.min(100,Math.round(+v)));
-    if(!n){ alert("数字で入れてください"); return; }
-    try{ await setDoc(doc(db,"teams",code),{goal:n},{merge:true}); team(code); }
-    catch(e){ alert("保存に失敗: "+(e.message||e)); }
-  };
+  root.querySelector("#goaledit").onclick=()=>openGoalModal(code,tdata);
   root.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{ curFilter=+b.getAttribute("data-f"); renderTeam(code,tdata,players); });
   root.querySelectorAll("[data-pid]").forEach(el=>el.onclick=()=>{ const p=players.find(x=>x.id===el.getAttribute("data-pid")); playerDetail(code,tdata,players,p); });
   root.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
@@ -303,8 +329,10 @@ function renderTeam(code, tdata, players){
 
 let detailCat="3P";
 let detailPeriod=0; // 0=全期間, 30=1ヶ月, 182=半年, 365=1年
+let trendScope="TOTAL"; // TOTAL / 3P / 2P / ゴール下 / FT / <spotId>
 function playerDetail(code, tdata, players, p){
   const cal=p.cal||{};
+  trendScope="TOTAL"; // 選手を開くたびに全体から
   // スポット別集計
   const agg={}; for(const date in cal){ const day=cal[date]; for(const zid in day){ const ma=zoneMA(day[zid]);
     if(!agg[zid]) agg[zid]={made:0,att:0}; agg[zid].made+=ma.made; agg[zid].att+=ma.att; } }
@@ -324,17 +352,29 @@ function playerDetail(code, tdata, players, p){
     if(teamGoal!=null) goalLines.push({value:teamGoal,label:"チーム",color:"#F4A200"});
   }
   const weak=spots.slice(0,2);
-  // 推移カードの中身（期間フィルタつき）
+  // 推移カード（スコープ：全体/カテゴリ/ゾーン × 期間）
+  const CAT_SET=["3P","2P","ゴール下","FT"];
+  const teamCat=(tdata.catGoals&&typeof tdata.catGoals==="object")?tdata.catGoals:{};
+  function inScope(zid){ if(trendScope==="TOTAL")return true; if(CAT_SET.indexOf(trendScope)>=0)return typeOf(zid)===trendScope; return zid===trendScope; }
+  function scopeGoals(){
+    let L=[];
+    if(trendScope==="TOTAL"){ if(indivGoal!=null)L.push({value:indivGoal,label:"個人",color:"#64b5f6"}); if(teamGoal!=null)L.push({value:teamGoal,label:"チーム",color:"#F4A200"}); }
+    else if(CAT_SET.indexOf(trendScope)>=0){ const tg=teamCat[trendScope]; if(typeof tg==="number")L.push({value:tg,label:"チーム",color:"#F4A200"}); }
+    else { const sg=(p.goals&&typeof p.goals[trendScope]==="number")?p.goals[trendScope]:null; if(sg!=null)L.push({value:sg,label:"個人",color:"#64b5f6"}); }
+    if(L.length===2&&L[0].value===L[1].value) L=[{value:L[0].value,label:"チーム",color:"#F4A200"}];
+    return L;
+  }
   function tbox(period){
     const from=period?sinceStr(period):null;
-    const pts=Object.keys(cal).filter(d=>!from||d>=from).sort().map(date=>{ let m=0,a=0; for(const z in cal[date]){const ma=zoneMA(cal[date][z]);m+=ma.made;a+=ma.att;}
+    const pts=Object.keys(cal).filter(d=>!from||d>=from).sort().map(date=>{ let m=0,a=0; for(const z in cal[date]){ if(!inScope(z))continue; const ma=zoneMA(cal[date][z]);m+=ma.made;a+=ma.att;}
       return a>0?{date,pc:pct(m,a)}:null; }).filter(Boolean);
     const dp=pts.map(x=>x.pc);
     const av=dp.length?Math.round(dp.reduce((s,v)=>s+v,0)/dp.length):0;
     const h=dp.length?Math.max.apply(null,dp):0, lw=dp.length?Math.min.apply(null,dp):0;
+    const gl=scopeGoals();
     return `<div class="filters" id="tpf">${[["1ヶ月",30],["半年",182],["1年",365],["全期間",0]].map(([l,v])=>`<button data-tp="${v}" class="${detailPeriod===v?'on':''}">${l}</button>`).join("")}</div>`
-      + (goalLines.length?`<div class="glegend">${goalLines.map(g=>`<span><i style="border-top:2px dashed ${g.color}"></i><span style="color:${g.color}">${g.label}目標 ${g.value}%</span></span>`).join("")}</div>`:``)
-      + trendSVG(pts, goalLines)
+      + (gl.length?`<div class="glegend">${gl.map(g=>`<span><i style="border-top:2px dashed ${g.color}"></i><span style="color:${g.color}">${g.label}目標 ${g.value}%</span></span>`).join("")}</div>`:``)
+      + trendSVG(pts, gl)
       + `<div class="tiles"><div class="tile"><div class="l">平均</div><div class="v">${av}%</div></div><div class="tile"><div class="l">最高</div><div class="v">${h}%</div></div><div class="tile"><div class="l">最低</div><div class="v">${lw}%</div></div><div class="tile"><div class="l">練習日数</div><div class="v">${pts.length}</div></div></div>`;
   }
   root.innerHTML=`
@@ -357,6 +397,11 @@ function playerDetail(code, tdata, players, p){
 
     <div class="card">
       <h2>📈 成功率の推移</h2>
+      <div class="filters" id="scopef">${[["全体","TOTAL"],["3P","3P"],["ミドル","2P"],["ゴール下","ゴール下"],["FT","FT"]].map(([l,v])=>`<button data-sc="${v}" class="${trendScope===v?'on':''}">${l}</button>`).join("")}</div>
+      <select id="zonesel" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#12121f;color:#E8E8E8;font-size:13px;margin-bottom:4px">
+        <option value="">ゾーン（スポット）で見る…</option>
+        ${spots.map(s=>`<option value="${esc(s.id)}">${esc((s.type?s.type+' ':'')+s.label)}</option>`).join("")}
+      </select>
       <div id="trendbox">${tbox(detailPeriod)}</div>
     </div>
 
@@ -378,9 +423,14 @@ function playerDetail(code, tdata, players, p){
         : `<div class="empty">記録がまだありません。</div>`}
     </div>`;
   root.querySelector("#bk").onclick=()=>renderTeam(code,tdata,players);
-  function bindTP(){ root.querySelectorAll("#tpf [data-tp]").forEach(b=>b.onclick=()=>{ detailPeriod=+b.getAttribute("data-tp");
-    document.getElementById("trendbox").innerHTML=tbox(detailPeriod); bindTP(); }); }
+  function refreshTrend(){ document.getElementById("trendbox").innerHTML=tbox(detailPeriod); bindTP(); }
+  function bindTP(){ root.querySelectorAll("#tpf [data-tp]").forEach(b=>b.onclick=()=>{ detailPeriod=+b.getAttribute("data-tp"); refreshTrend(); }); }
   bindTP();
+  root.querySelectorAll("#scopef [data-sc]").forEach(b=>b.onclick=()=>{ trendScope=b.getAttribute("data-sc");
+    root.querySelectorAll("#scopef [data-sc]").forEach(x=>x.classList.toggle("on",x===b));
+    const zs=document.getElementById("zonesel"); if(zs) zs.value=""; refreshTrend(); });
+  const zsel=document.getElementById("zonesel");
+  if(zsel) zsel.onchange=()=>{ if(zsel.value){ trendScope=zsel.value; root.querySelectorAll("#scopef [data-sc]").forEach(x=>x.classList.remove("on")); refreshTrend(); } };
   root.querySelectorAll("#catf [data-c]").forEach(b=>b.onclick=()=>{ detailCat=b.getAttribute("data-c");
     root.querySelectorAll("#catf [data-c]").forEach(x=>x.classList.toggle("on",x===b));
     document.getElementById("court").innerHTML=courtSVG(agg,detailCat,p.goals); });
