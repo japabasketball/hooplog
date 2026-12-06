@@ -71,7 +71,7 @@
 </style>
 </head>
 <body>
-<div class="top"><span class="lg"><span class="o">Hoop</span>Log</span><span class="mode">コーチ</span></div>
+<div class="top"><span class="lg"><span class="o">Hoop</span>Log</span><button id="toplayer" style="margin-left:auto;background:#2a2a44;border:1px solid #3a3a55;color:#E8E8E8;border-radius:8px;padding:7px 11px;font-size:12px;cursor:pointer">👤 選手モードへ</button></div>
 <div id="app"><div class="card"><p class="sub">読み込み中…</p></div></div>
 
 <script type="module">
@@ -95,6 +95,11 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const root = document.getElementById("app");
 let uid = null;
+
+// この端末を「コーチモード」として記録（次回以降この画面で開く）
+try{ localStorage.setItem("hooplog-mode","coach"); }catch(e){}
+// 「選手モードへ」切替
+(function(){ var tp=document.getElementById("toplayer"); if(tp) tp.onclick=function(){ try{localStorage.setItem("hooplog-mode","player");}catch(e){} location.href="./"; }; })();
 const LS_COACH = "hooplog-coach-teams";
 
 // アプリ本体と同じ標準スポット（ID→名前・カテゴリ・コート座標）
